@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Results</title>
+  <link rel="stylesheet" href="style.css">
+
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+
+  <script src="firebase.js"></script>
+</head>
+
+<body>
+
+<div class="container">
+
+  <h1>📊 Student Results</h1>
+
+  <div id="results"></div>
+
+</div>
+
+<script>
+
+db.collection("results")
+.orderBy("time","desc")
+.get()
+.then(snapshot=>{
+  let html = "";
+
+  snapshot.forEach(doc=>{
+    let r = doc.data();
+
+    html += `
+    <div class="card">
+      <h3>${r.email}</h3>
+      <p>Test ID: ${r.testId}</p>
+      <p>Score: ${r.score}</p>
+    </div>`;
+  });
+
+  document.getElementById("results").innerHTML = html;
+});
+
+</script>
+
+</body>
+</html>

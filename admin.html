@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Admin Panel</title>
+  <link rel="stylesheet" href="style.css">
+
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+
+  <script src="firebase.js"></script>
+</head>
+
+<body>
+
+<div class="container">
+
+  <h1>👨‍🏫 Admin Panel</h1>
+
+  <!-- CREATE TEST -->
+  <div class="card">
+    <h2>Create Test</h2>
+
+    <input id="testName" placeholder="Test Name (e.g. Physics Mock 1)">
+    <input id="minutes" type="number" placeholder="Minutes">
+    <input id="seconds" type="number" placeholder="Seconds">
+
+    <button onclick="createTest()">Create Test</button>
+  </div>
+
+  <!-- TEST LIST -->
+  <div class="card">
+    <h2>📋 All Tests</h2>
+    <div id="testList">Loading...</div>
+  </div>
+
+  <button onclick="window.location='results.html'">
+    📊 View Results
+  </button>
+
+</div>
+
+<script>
+
+// 🔥 CREATE TEST
+function createTest(){
+
+  let name = document.getElementById("testName").value.trim();
+  let min = Number(document.getElementById("minutes").value) || 0;
+  let sec = Number(document.getElementById("seconds").value) || 0;
+
+  let totalTime = (min * 60) + sec;
+
+  if(name === "" || totalTime <= 0){
+    alert("⚠ Enter test name and valid time");
+    return;
+  }
+
+  db.collection("tests").add({
+    name: name,
+    duration: totalTime,
+    isActive: false,
+    createdAt: new Date()
+  })
+  .then(()=>{
+    alert("✅ Test Created");
+    loadTests();
+
+    testName.value = "";
+    minutes.value = "";
+    seconds.value = "";
+  });
+}
+
+// 🔥 LOAD TESTS + QUESTION COUNT
+function loadTests(){
+
+  db.collection("tests")
+  .orderBy("createdAt","desc")
+  .get()
+  .then(snapshot=>{
+
+    let html = "";
+
+    snapshot.forEach(doc=>{
+      let t = doc.data();
+
+      // COUNT QUESTIONS
+      db.collection("questions")
+      .where("testId","==",doc.id)
+      .get()
+      .then(qSnap=>{
+
+        let qCount = qSnap.size;
+
+        html += `
+        <div class="card">
+
+          <h3>${t.name}</h3>
+          <p><b>Questions:</b> ${qCount}</p>
+          <p><b>Time:</b> ${t.duration} sec</p>
+          <p><b>Status:</b> ${t.isActive ? "🟢 Active" : "🔴 Inactive"}</p>
+
+          <button onclick="toggleTest('${doc.id}', ${t.isActive}, ${qCount})">
+            ${t.isActive ? "Deactivate" : "Activate"}
+          </button>
+
+          <button onclick="goToQuestions('${doc.id}')">
+            ➕ Add Questions
+          </button>
+
+          <button onclick="deleteTest('${doc.id}')">
+            ❌ Delete
+          </button>
+
+        </div>`;
+
+        document.getElementById("testList").innerHTML = html;
+
+      });
+
+    });
+
+  });
+}
+
+// 🔥 ACTIVATE ONLY IF QUESTIONS EXIST
+function toggleTest(id, current, qCount){
+
+  if(!current && qCount === 0){
+    alert("❌ Add questions before activating");
+    return;
+  }
+
+  db.collection("tests").doc(id).update({
+    isActive: !current
+  })
+  .then(()=>{
+    loadTests();
+  });
+}
+
+// 🔥 DELETE
+function deleteTest(id){
+
+  if(confirm("Delete this test?")){
+    db.collection("tests").doc(id).delete()
+    .then(()=>{
+      loadTests();
+    });
+  }
+}
+
+// 🔥 ADD Q
+function goToQuestions(id){
+  localStorage.setItem("testId", id);
+  window.location = "questions.html";
+}
+
+// LOAD
+loadTests();
+
+</script>
+
+</body>
+</html>

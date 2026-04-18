@@ -1,0 +1,280 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Give Test</title>
+  <link rel="stylesheet" href="style.css">
+
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+
+  <script src="firebase.js"></script>
+
+  <style>
+
+    .layout {
+      display: flex;
+      gap: 20px;
+    }
+
+    .left {
+      flex: 3;
+    }
+
+    .right {
+      flex: 1;
+      background: white;
+      color: black;
+      padding: 10px;
+      border-radius: 10px;
+      height: fit-content;
+      position: sticky;
+      top: 10px;
+    }
+
+    .palette {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .box {
+      padding: 10px;
+      text-align: center;
+      border-radius: 8px;
+      background: #e5e7eb;
+      cursor: pointer;
+    }
+
+    .box.answered {
+      background: #22c55e;
+      color: white;
+    }
+
+    .option {
+      margin: 10px 0;
+      cursor: pointer;
+    }
+
+    .option-inner {
+      padding: 15px;
+      border-radius: 12px;
+      border: 2px solid #cbd5e1;
+      background: #f8fafc;
+    }
+
+    .option.selected .option-inner {
+      background: #2563eb;
+      color: white;
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+  <h1>📝 Test</h1>
+  <h3 id="totalQ"></h3>
+  <h2 id="timer">00:00</h2>
+
+  <div class="layout">
+
+    <!-- QUESTIONS -->
+    <div class="left" id="quiz"></div>
+
+    <!-- PALETTE -->
+    <div class="right">
+      <h3>Questions</h3>
+      <div id="palette" class="palette"></div>
+    </div>
+
+  </div>
+
+  <button onclick="submitTest()">Submit Test</button>
+
+</div>
+
+<script>
+
+let questions = [];
+let answers = {};
+let timeLeft = 0;
+let timerInterval;
+let isSubmitted = false;
+let userEmail = "";
+
+firebase.auth().onAuthStateChanged(user=>{
+  if(user){
+    userEmail = user.email;
+  }
+});
+
+let testId = localStorage.getItem("testId");
+
+// LOAD TEST
+db.collection("tests").doc(testId).get()
+.then(doc=>{
+  timeLeft = doc.data().duration;
+  startTimer();
+  loadQuestions();
+});
+
+// LOAD QUESTIONS
+function loadQuestions(){
+
+  db.collection("questions")
+  .where("testId","==",testId)
+  .get()
+  .then(snapshot=>{
+
+    let html = "";
+    let paletteHTML = "";
+    let i = 0;
+
+    questions = [];
+
+    snapshot.forEach(doc=>{
+      let q = doc.data();
+      questions.push(q);
+
+      html += `
+      <div class="card" id="q${i}">
+        <h3>Q${i+1}. ${q.question}</h3>
+
+        ${q.image ? `<img src="${q.image}">` : ""}
+
+        ${
+          q.type === "mcq"
+          ? q.options.map(opt => `
+              <div class="option" onclick="selectOption(this, ${i}, '${opt}')">
+                <div class="option-inner">${opt}</div>
+              </div>
+            `).join("")
+          : `<input type="number" placeholder="Enter answer"
+                onchange="saveNumeric(${i}, this.value)">`
+        }
+
+      </div>`;
+
+      // PALETTE BOX
+      paletteHTML += `
+        <div class="box" id="p${i}" onclick="goToQuestion(${i})">
+          ${i+1}
+        </div>
+      `;
+
+      i++;
+    });
+
+    document.getElementById("quiz").innerHTML = html;
+    document.getElementById("palette").innerHTML = paletteHTML;
+
+    document.getElementById("totalQ").innerText =
+      "Total Questions: " + questions.length;
+
+  });
+}
+
+// SELECT OPTION
+function selectOption(el, qIndex, value){
+
+  let parent = el.parentElement;
+
+  parent.querySelectorAll(".option").forEach(o=>{
+    o.classList.remove("selected");
+  });
+
+  el.classList.add("selected");
+
+  answers[qIndex] = value;
+
+  // MARK PALETTE
+  document.getElementById("p"+qIndex).classList.add("answered");
+}
+
+// NUMERIC SAVE
+function saveNumeric(index, value){
+  answers[index] = value;
+
+  document.getElementById("p"+index).classList.add("answered");
+}
+
+// JUMP
+function goToQuestion(index){
+  document.getElementById("q"+index).scrollIntoView({
+    behavior: "smooth"
+  });
+}
+
+// TIMER
+function startTimer(){
+
+  timerInterval = setInterval(()=>{
+
+    let m = Math.floor(timeLeft/60);
+    let s = timeLeft % 60;
+
+    document.getElementById("timer").innerText =
+      (m<10?"0":"") + m + ":" + (s<10?"0":"") + s;
+
+    timeLeft--;
+
+    if(timeLeft < 0){
+      clearInterval(timerInterval);
+      alert("⏰ Time up!");
+      submitTest();
+    }
+
+  },1000);
+}
+
+// SUBMIT
+function submitTest(){
+
+  if(isSubmitted) return;
+  isSubmitted = true;
+
+  clearInterval(timerInterval);
+
+  let score = 0;
+  let resultHTML = "";
+
+  questions.forEach((q,i)=>{
+
+    let userAns = answers[i];
+
+    if(userAns == q.correct){
+      score += 4;
+      resultHTML += `<p style="color:green;">Q${i+1}: ✅ Correct</p>`;
+    } else {
+      resultHTML += `<p style="color:red;">Q${i+1}: ❌ Wrong (Correct: ${q.correct})</p>`;
+    }
+
+  });
+
+  db.collection("results").add({
+    email: userEmail,
+    testId: testId,
+    score: score,
+    total: questions.length,
+    time: new Date()
+  });
+
+  document.body.innerHTML = `
+    <div class="card">
+      <h1>📊 Result</h1>
+      <h2>Score: ${score}</h2>
+      ${resultHTML}
+    </div>
+  `;
+}
+
+</script>
+
+</body>
+</html>

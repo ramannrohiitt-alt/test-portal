@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Test Portal</title>
+  <link rel="stylesheet" href="style.css">
+
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+
+  <script src="firebase.js"></script>
+</head>
+
+<body>
+
+<div class="container">
+
+  <h1 class="title">🚀 Test Portal</h1>
+
+  <div class="card">
+
+    <h2>Admin Login</h2>
+    <input type="email" id="adminEmail" placeholder="Admin Email">
+    <input type="password" id="adminPass" placeholder="Password">
+    <button onclick="adminLogin()">Login as Admin</button>
+
+    <hr>
+
+    <h2>Student Login</h2>
+    <button class="google-btn" onclick="studentLogin()">
+      Login with Google
+    </button>
+
+  </div>
+
+</div>
+
+<script>
+
+function adminLogin(){
+  let email = document.getElementById("adminEmail").value;
+  let pass = document.getElementById("adminPass").value;
+
+  if(email === "rohitramanbehera62@gmail.com" && pass === "Rohit@1234"){
+    window.location = "admin.html";
+  } else {
+    alert("Invalid Admin Credentials");
+  }
+}
+
+function studentLogin(){
+  let provider = new firebase.auth.GoogleAuthProvider();
+
+  auth.signInWithPopup(provider)
+  .then(()=>{
+    window.location = "student.html";
+  })
+  .catch(err=>{
+    alert(err.message);
+  });
+}
+
+</script>
+
+</body>
+</html>

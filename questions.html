@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Manage Questions</title>
+  <link rel="stylesheet" href="style.css">
+
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+
+  <script src="firebase.js"></script>
+</head>
+
+<body>
+
+<div class="container">
+
+  <h1>📚 Manage Questions</h1>
+
+  <!-- ADD QUESTION -->
+  <div class="card">
+
+    <select id="type" onchange="toggleFields()">
+      <option value="mcq">MCQ</option>
+      <option value="numeric">Numeric</option>
+    </select><br>
+
+    <input id="question" placeholder="Enter Question"><br>
+
+    <div id="mcqBox">
+      <input id="opt1" placeholder="Option 1"><br>
+      <input id="opt2" placeholder="Option 2"><br>
+      <input id="opt3" placeholder="Option 3"><br>
+      <input id="opt4" placeholder="Option 4"><br>
+    </div>
+
+    <input id="correct" placeholder="Correct Answer"><br>
+    <input id="image" placeholder="Image URL (optional)"><br>
+
+    <button onclick="addQuestion()">➕ Add Question</button>
+
+  </div>
+
+  <!-- VIEW QUESTIONS -->
+  <div class="card">
+    <h2>📋 Added Questions</h2>
+    <div id="questionList">Loading...</div>
+  </div>
+
+</div>
+
+<script>
+
+let testId = localStorage.getItem("testId");
+
+if(!testId){
+  alert("❌ No Test Selected");
+}
+
+// SHOW/HIDE MCQ
+function toggleFields(){
+  let type = document.getElementById("type").value;
+
+  document.getElementById("mcqBox").style.display =
+    (type === "mcq") ? "block" : "none";
+}
+
+toggleFields();
+
+// 🔥 ADD QUESTION
+function addQuestion(){
+
+  let type = typeInput.value;
+  let question = questionInput.value.trim();
+  let correct = correctInput.value.trim();
+  let image = imageInput.value.trim();
+
+  if(question === "" || correct === ""){
+    alert("⚠ Fill required fields");
+    return;
+  }
+
+  let data = {
+    testId: testId,
+    type: type,
+    question: question,
+    correct: correct,
+    image: image,
+    createdAt: new Date()
+  };
+
+  if(type === "mcq"){
+
+    let opt1 = opt1Input.value.trim();
+    let opt2 = opt2Input.value.trim();
+    let opt3 = opt3Input.value.trim();
+    let opt4 = opt4Input.value.trim();
+
+    if(!opt1 || !opt2 || !opt3 || !opt4){
+      alert("⚠ Fill all options");
+      return;
+    }
+
+    data.options = [opt1, opt2, opt3, opt4];
+  }
+
+  db.collection("questions").add(data)
+  .then(()=>{
+    alert("✅ Question Added");
+
+    // CLEAR
+    questionInput.value = "";
+    correctInput.value = "";
+    imageInput.value = "";
+    opt1Input.value = "";
+    opt2Input.value = "";
+    opt3Input.value = "";
+    opt4Input.value = "";
+
+    loadQuestions();
+  });
+}
+
+// 🔥 LOAD QUESTIONS
+function loadQuestions(){
+
+  db.collection("questions")
+  .where("testId","==",testId)
+  .get()
+  .then(snapshot=>{
+
+    let html = "";
+    let i = 1;
+
+    snapshot.forEach(doc=>{
+      let q = doc.data();
+
+      html += `
+      <div class="card">
+
+        <h3>Q${i}. ${q.question}</h3>
+
+        ${q.image ? `<img src="${q.image}" width="200">` : ""}
+
+        ${
+          q.type === "mcq"
+          ? q.options.map(opt => `<p>• ${opt}</p>`).join("")
+          : `<p><b>Numeric Type</b></p>`
+        }
+
+        <p><b>Correct:</b> ${q.correct}</p>
+
+        <button onclick="deleteQ('${doc.id}')">
+          ❌ Delete Question
+        </button>
+
+      </div>`;
+
+      i++;
+    });
+
+    if(html === ""){
+      html = "<p>No questions added yet</p>";
+    }
+
+    document.getElementById("questionList").innerHTML = html;
+
+  });
+}
+
+// 🔥 DELETE QUESTION
+function deleteQ(id){
+
+  if(confirm("Delete this question?")){
+    db.collection("questions").doc(id).delete()
+    .then(()=>{
+      loadQuestions();
+    });
+  }
+}
+
+// FIX INPUT REFERENCES
+let typeInput = document.getElementById("type");
+let questionInput = document.getElementById("question");
+let correctInput = document.getElementById("correct");
+let imageInput = document.getElementById("image");
+
+let opt1Input = document.getElementById("opt1");
+let opt2Input = document.getElementById("opt2");
+let opt3Input = document.getElementById("opt3");
+let opt4Input = document.getElementById("opt4");
+
+// LOAD ON START
+loadQuestions();
+
+</script>
+
+</body>
+</html>

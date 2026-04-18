@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Student</title>
+  <link rel="stylesheet" href="style.css">
+
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+
+  <script src="firebase.js"></script>
+</head>
+
+<body>
+
+<div class="container">
+
+  <h1>📚 Available Tests</h1>
+  <div id="tests">Loading...</div>
+
+</div>
+
+<script>
+
+db.collection("tests").get().then(snapshot=>{
+
+  let html = "";
+  let found = false;
+
+  snapshot.forEach(doc=>{
+    let t = doc.data();
+
+    if(t.isActive === true){
+
+      found = true;
+
+      html += `
+      <div class="card">
+        <h3>${t.name}</h3>
+        <p>Time: ${t.duration} sec</p>
+        <button onclick="startTest('${doc.id}')">
+          Start Test
+        </button>
+      </div>`;
+    }
+
+  });
+
+  if(!found){
+    html = "<h2>No Active Test</h2>";
+  }
+
+  document.getElementById("tests").innerHTML = html;
+
+});
+
+function startTest(id){
+  localStorage.setItem("testId", id);
+  window.location = "giveTest.html";
+}
+
+</script>
+
+</body>
+</html>
